@@ -1,95 +1,178 @@
-# Systém rozpoznávania emócii pre humanoidného robota NICO  
-Tento projekt sa zameriava na automatickú klasifikáciu emócií z obrázkov ľudskej tváre pomocou hlbokého učenia.  
-Model je postavený na ResNet-50 architektúre predtrénovanej na ImageNetV1 a je ďalej fine-tunovaný na datasete AffectNet.  
+# Facial Emotion Recognition for NICO
 
-Plan checkpoints
+This repository contains the PyTorch facial emotion recognition pipeline used for the thesis experiments and a simple inference interface for testing the trained model on images, folders, a laptop camera, or the NICO camera.
 
-2025
+## Emotion labels
 
-28.10. - Read 3 scientific papers for PS2, Write 4 pages of DP
+The model predicts seven classes:
 
-S 4.11. - Get Unreal engine basic samples generation working - First deadline, Write 4 pages of DP
+| Index | Emotion |
+|---:|---|
+| 0 | neutral |
+| 1 | happiness |
+| 2 | sadness |
+| 3 | surprise |
+| 4 | fear |
+| 5 | disgust |
+| 6 | anger |
 
-11.11. - Get Unreal engine basic samples generation working - Second deadline, Have dataset with generated samples we can do experiments on - First deadline, Write 4 pages of DP
+## Installation
 
-S 18.11. - Have dataset with generated samples we can do experiments on - Second deadline, Write 4 pages of DP
+Python 3.10
 
-25.11. - Model trained on dataset with generated samples - First deadline, Write 4 pages of DP
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-S 2.12. - Have dataset with samples from GAN - First deadline, Write 4 pages of DP, MAŤ 15 Strán na PS2 napísaných + prezentácia + atď - First deadline, TREBA POSLAŤ MAIN OD ŠKOLITEĽKY ŽE JE TO OK !
+For GPU training, install a CUDA-compatible PyTorch build if the default installation does not match your system.
 
-9.12. - Have dataset with samples from GAN - Second deadline, Model trained on dataset from GAN - First deadline, Write 4 pages of DP, MAŤ 15 Strán na PS2 napísaných + prezentácia + atď - Second deadline, TREBA POSLAŤ MAIN OD ŠKOLITEĽKY ŽE JE TO OK !
+## Dataset format
 
-12.12. - PROJEKTOVY SEMINAR 2 - 15 Strán DP napísaných + Ďalšie ==> VIĎ STRÁNKA PREDMETU
+Training and test folders must contain one subfolder per class:
 
-16.12. - Model trained on dataset from GAN - Second deadline, Experiments with Unreal and GAN, Write 4 pages of DP
+```text
+data/separated_dataset/0
+data/separated_dataset/1
+...
+data/separated_dataset/6
 
-23.12. - Experiments with Unreal and GAN - DONE - First deadline, Write 4 pages of DP
+data/separated_test_dataset/0
+data/separated_test_dataset/1
+...
+data/separated_test_dataset/6
+```
 
-30.12. - its beginning to look a lot like christmas
+Each class folder should contain image files such as `.jpg`, `.jpeg`, `.png`, `.bmp`, or `.webp`.
 
-2026
+## Training one model
 
-6.1. - Experiments with Unreal and GAN - DONE - Second deadline, Write 4 pages of DP
+Example reference run:
 
-13.1. - Refine Unreal + GAN - First deadline, Write 3 pages of DP
+```bash
+python pipeline/main.py \
+  --train_root data/separated_dataset \
+  --test_root data/separated_test_dataset \
+  --output_dir outputs \
+  --experiment_name final_reference_s42 \
+  --seed 42 \
+  --epochs 60 \
+  --batch_size 128 \
+  --learning_rate 1e-5 \
+  --dropout 0.3 \
+  --use_class_weights true \
+  --use_oversampling true \
+  --oversampling_mode sqrt \
+  --oversampling_cap 6 \
+  --use_virtual_epochs true \
+  --virtual_epoch_fraction 0.1
+```
 
-20.1. - Experiments 2 - First deadline, Write 3 pages of DP
+## Running predefined experiment groups
 
-27.1. - Refine Unreal + GAN - Second deadline, Write 3 pages of DP
+```bash
+bash run_experiments.sh core
+bash run_experiments.sh lr
+bash run_experiments.sh dropout
+bash run_experiments.sh erasing
+```
 
-3.2. - Concept analysis - First deadline, Write 3 pages of DP
+## Simple model testing
 
-10.2. - Experiments 2 - Second deadline, Write 3 pages of DP
+### Predict one image
 
-17.2. - Concept analysis - Second deadline, Write 3 pages of DP
+```bash
+python pipeline/infer.py image \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --input pipeline/examples/neutral_0.jpg
+```
 
-24.2. - Miscellaneous work on DP, Write 3 pages of DP
+### Predict all images in a folder
 
-3.3. - , Have DP generally written - FIRST DEADLINE
+```bash
+python pipeline/infer.py folder \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --input examples \
+  --out predictions.csv
+```
 
-10.3.- Miscellaneous work on DP
+### Run live on a laptop camera
 
-17.3. - , Have DP generally written - SECOND DEADLINE
+```bash
+python pipeline/infer.py camera \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --camera 0 \
+  --show
+```
 
-24.3. - Miscellaneous work on DP
+Press `q` or `Esc` to exit the camera window.
 
-31.3. - Model on ROBOT experiments - First deadline, 
+### Run live on the NICO/laptop camera and send NICO expressions
 
-7.4. - Model on ROBOT experiments - Second deadline,
+Use this when the Arduino/NICO face controller is connected. You may need to change the value of --camera to suit your setup.
 
-14.4. - , Have DP done - FIRST DEADLINE
+```bash
+python pipeline/infer.py camera \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --camera 0 \
+  --show \
+  --port /dev/ttyACM0
+```
 
-21.4.- Miscellaneous work on DP
+The script sends a serial command only when the predicted emotion changes and the confidence is at least `--min-confidence`.
 
-28.4. - , Have DP done - SECOND DEADLINE
+## Trial-based NICO experiment mode
 
-5.5. - You should be done by now
+For a structured participant/demo trial, use `nico_fer_live.py` instead of `infer.py`:
 
-7.5. ODOVZDANIE FINALNE DONE
+```bash
+python pipeline/nico_fer_live.py \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --participant P001 \
+  --camera 0 \
+  --show \
+  --dry-run \
+  --out results/nico_fer_trials.csv \
+  --save-images results/images
+```
 
-  
-Cieľe práce:  
--Preskúmať modely pre rozpoznávanie emócií z výrazu tváre  
--Využiť dataset AffectNet a analyzovať jeho slabé stránky  
--Zlepšiť klasifikáciu podreprezentovaných triedy pomocou augmentácie dát  
--Analyzovať a vizualizovať vnútorné reprezentácie modelu  
--Vytvorenie a kalibrácia systému pre robota NICO  
-  
-Kalendár:  
-Reimplementácia pôvondého projektu z TensorFlow a Keras do Pytorch - DONE  
-Natrénovanie Pytorch modelu a porovnanie presnosti s predošlou keras implementáciou - DONE  
-Analýza feature vektorov - DONE (pokračovať ďalej s pokročilejšími metódami)  
-Research GAN modelov pre augmentáciu datasetu Affectnet - DONE
-Augmentácia datasetu s pomocou GANmut - WORK IN PROGRESS  
-Zvýšenie presnosti modelu - WORK IN PROGRESS  
-Analýza feature vektorov pomocou SOM - DONE
+Without `--dry-run`, provide the serial port:
 
-Integrácia s robotom NICO - TODO  
-  
-Použité knižnice:  
-PyTorch, torch, torchvision, scikit-learn, matplotlib, seaborn, pandas, numpy, tqdm  
+```bash
+python pipeline/nico_fer_live.py \
+  --checkpoint checkpoints/best_loss_model.pth \
+  --participant P001 \
+  --camera 0 \
+  --show \
+  --port /dev/ttyACM0 \
+  --out results/nico_fer_trials.csv
+```
 
-Použité prostredie:
-Google Colab
-  
+Keyboard controls in the trial window:
+
+```text
+0 neutral
+1 happiness
+2 sadness
+3 surprise
+4 fear
+5 disgust
+6 anger
+SPACE capture trial
+n send neutral/reset
+q quit
+```
+
+## Analysis utilities
+
+After training, these scripts can be used for diagnostics:
+
+```bash
+python evaluate_checkpoint.py --checkpoint checkpoints/best_model.pth --test_root data/separated_test_dataset
+python compare_checkpoints.py
+python analysis.py --checkpoint_path outputs/final_reference_s42/best_model.pth --method gradcam --mode aggregate
+python export_train_predictions.py --checkpoint_path outputs/final_reference_s42/best_model.pth
+python create_class5_pools.py --input_csv outputs/train_group_analysis/train_predictions_grouped.csv --target_classes 5,6
+```
