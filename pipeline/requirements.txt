@@ -1,0 +1,11 @@
+torch
+torchvision
+facenet-pytorch
+numpy
+pillow
+scikit-learn
+matplotlib
+tqdm
+opencv-python
+mediapipe
+pyserial
